@@ -1571,6 +1571,10 @@ wpa_supplicant_cc_binary {
     name: "wpa_supplicant",
     proprietary: true,
     relative_install_path: "hw",
+    cflags: select(soong_config_variable("wpa_supplicant_8", "use_private_driver_cmd"), {
+        true: ["-DCONFIG_ANDROID_PRIVATE_DRIVER_CMD"],
+        default: [],
+    }),
     // vintf_fragments: wpa_supplicant only
     // vintf_fragments: ["aidl/android.hardware.wifi.supplicant.xml"],
     required: [

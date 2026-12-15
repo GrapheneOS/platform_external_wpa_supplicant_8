@@ -174,6 +174,11 @@ int wpa_driver_nl80211_driver_cmd_qca(void *priv, char *cmd, char *buf,
 	}
 #endif /* HOSTAPD */
 
+#if defined(CONFIG_ANDROID_PRIVATE_DRIVER_CMD) && !defined(ANDROID_LIB_STUB)
+	/* The private handler needs the resolved netdev for P2P commands too. */
+	return wpa_driver_nl80211_driver_cmd(bss, cmd, buf, buf_len);
+#endif
+
 	memset(&ifr, 0, sizeof(ifr));
 	memset(&priv_cmd, 0, sizeof(priv_cmd));
 
