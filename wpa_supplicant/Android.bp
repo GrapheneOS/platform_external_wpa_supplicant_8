@@ -1574,6 +1574,9 @@ wpa_supplicant_cc_binary {
     cflags: select(soong_config_variable("wpa_supplicant_8", "use_private_driver_cmd"), {
         true: ["-DCONFIG_ANDROID_PRIVATE_DRIVER_CMD"],
         default: [],
+    }) + select(soong_config_variable("wpa_supplicant_8", "notify_wifi_station"), {
+        true: ["-DCONFIG_ANDROID_NOTIFY_WIFI_STATION"],
+        default: [],
     }),
     // vintf_fragments: wpa_supplicant only
     // vintf_fragments: ["aidl/android.hardware.wifi.supplicant.xml"],
