@@ -7,6 +7,10 @@
  */
 
 #include "includes.h"
+#ifdef CONFIG_ANDROID_NOTIFY_WIFI_STATION
+#include <cutils/properties.h>
+#include <cutils/sockets.h>
+#endif
 #ifdef __linux__
 #include <fcntl.h>
 #endif /* __linux__ */
@@ -199,6 +203,7 @@ int main(int argc, char *argv[])
 	int iface_count, exitcode = -1;
 	struct wpa_params params;
 	struct wpa_global *global;
+	bool check_config;
 
 	if (os_program_init())
 		return -1;
@@ -361,6 +366,21 @@ int main(int argc, char *argv[])
 		}
 	}
 
+	check_config = iface_count == 1 && ifaces[0].confname &&
+		!ifaces[0].ifname &&
+#ifdef CONFIG_MATCH_IFACE
+		!params.match_iface_count &&
+#endif /* CONFIG_MATCH_IFACE */
+		!ifaces[0].ctrl_interface && !params.dbus_ctrl_interface;
+#ifdef CONFIG_ANDROID_NOTIFY_WIFI_STATION
+	/* Clear stale state on service restart even if AIDL setup fails. */
+	if (!check_config && params.ctrl_interface &&
+	    os_strncmp(params.ctrl_interface, "@android:", 9) == 0 &&
+	    android_get_control_socket(params.ctrl_interface + 9) >= 0 &&
+	    property_set("vendor.wifi.station", "false"))
+		wpa_printf(MSG_ERROR, "Failed to reset Wi-Fi station state");
+#endif
+
 	exitcode = 0;
 	global = wpa_supplicant_init(&params);
 	if (global == NULL) {
@@ -369,11 +389,7 @@ int main(int argc, char *argv[])
 		goto out;
 	}
 
-	if (iface_count == 1 && ifaces[0].confname && !ifaces[0].ifname &&
-#ifdef CONFIG_MATCH_IFACE
-	    !params.match_iface_count &&
-#endif /* CONFIG_MATCH_IFACE */
-	    !ifaces[0].ctrl_interface && !params.dbus_ctrl_interface) {
+	if (check_config) {
 		exitcode = wpa_supplicant_parse_config(ifaces[0].confname);
 		wpa_supplicant_deinit(global);
 		goto out;

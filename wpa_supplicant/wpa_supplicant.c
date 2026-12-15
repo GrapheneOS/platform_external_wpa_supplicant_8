@@ -11,6 +11,9 @@
  */
 
 #include "includes.h"
+#ifdef CONFIG_ANDROID_NOTIFY_WIFI_STATION
+#include <cutils/properties.h>
+#endif
 #ifdef CONFIG_MATCH_IFACE
 #include <net/if.h>
 #include <fnmatch.h>
@@ -8608,6 +8611,23 @@ static int wpa_supplicant_match_existing(struct wpa_global *global)
 #endif /* CONFIG_MATCH_IFACE */
 
 
+#ifdef CONFIG_ANDROID_NOTIFY_WIFI_STATION
+static void notify_wifi_station(struct wpa_global *global)
+{
+	struct wpa_supplicant *wpa_s;
+
+	/* P2P may keep the process alive after the last STA is removed. */
+	for (wpa_s = global->ifaces; wpa_s; wpa_s = wpa_s->next) {
+		if (wpa_s == wpa_s->parent && !wpa_s->p2p_mgmt &&
+		    wpa_s != global->p2p_init_wpa_s && !wpas_is_nan_iface(wpa_s))
+			break;
+	}
+	if (property_set("vendor.wifi.station", wpa_s ? "true" : "false"))
+		wpa_printf(MSG_ERROR, "Failed to publish Wi-Fi station state");
+}
+#endif
+
+
 /**
  * wpa_supplicant_add_iface - Add a new network interface
  * @global: Pointer to global data from wpa_supplicant_init()
@@ -8679,6 +8699,9 @@ struct wpa_supplicant * wpa_supplicant_add_iface(struct wpa_global *global,
 
 	wpa_s->next = global->ifaces;
 	global->ifaces = wpa_s;
+#ifdef CONFIG_ANDROID_NOTIFY_WIFI_STATION
+	notify_wifi_station(global);
+#endif
 
 	wpa_dbg(wpa_s, MSG_DEBUG, "Added interface %s", wpa_s->ifname);
 	wpa_supplicant_set_state(wpa_s, WPA_DISCONNECTED);
@@ -8733,6 +8756,9 @@ int wpa_supplicant_remove_iface(struct wpa_global *global,
 		prev->next = wpa_s->next;
 	}
 
+#ifdef CONFIG_ANDROID_NOTIFY_WIFI_STATION
+	notify_wifi_station(global);
+#endif
 	wpa_dbg(wpa_s, MSG_DEBUG, "Removing interface %s", wpa_s->ifname);
 
 #ifdef CONFIG_MESH
